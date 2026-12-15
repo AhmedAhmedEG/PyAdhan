@@ -1,7 +1,8 @@
 import sys
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QPushButton, QFrame, QSystemTrayIcon, QMenu, QHBoxLayout,
-                               QMainWindow, QProgressBar, QApplication, QTabWidget, QGraphicsOpacityEffect)
+                               QMainWindow, QProgressBar, QApplication, QTabWidget, QGraphicsOpacityEffect, QCheckBox,
+                               QSizePolicy)
 from PySide6.QtCore import (QRunnable, Signal, QObject, Slot, QSize, Qt, QRect, QEvent, QPoint, QPropertyAnimation,
                             QEasingCurve, QParallelAnimationGroup)
 from PySide6.QtGui import QGuiApplication, QPainter, QBrush, QColor, QIcon, QPixmap, QFont, QPalette, QPen
@@ -47,6 +48,256 @@ def get_palette():
     return palette
 
 
+# Theme colors (same family as the palette above)
+BG = '#cbcbcb'
+SURFACE = '#dddddd'
+CONTROL = '#cfcfcf'
+CONTROL_HOVER = '#c4c4c4'
+BORDER = '#bdbdbd'
+ACCENT = '#2b579a'
+ACCENT_DARK = '#234a84'
+HIGHLIGHT = '#2a82da'
+TEXT = '#000000'
+MUTED = '#6f6f6f'
+GREEN = '#008000'
+RED = '#d9534f'
+RED_DARK = '#c9302c'
+
+
+def get_stylesheet():
+    return f'''
+    QWidget {{
+        font-family: "Segoe UI";
+        font-size: 13px;
+        font-weight: 500;
+        color: {TEXT};
+    }}
+
+    /* Title bar */
+    #ModernTitleBar {{
+        background: {ACCENT};
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }}
+    #ModernTitleBar QLabel {{
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        background: transparent;
+    }}
+    #TitleBarButton, #TitleBarCloseButton {{
+        color: #ffffff;
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        font-family: "Segoe MDL2 Assets";
+        font-size: 10px;
+    }}
+    #TitleBarButton:hover {{ background: rgba(255, 255, 255, 0.16); }}
+    #TitleBarButton:pressed {{ background: rgba(255, 255, 255, 0.26); }}
+    #TitleBarCloseButton:hover {{ background: {RED}; }}
+    #TitleBarCloseButton:pressed {{ background: {RED_DARK}; }}
+
+    /* Cards */
+    #Card {{
+        background: {SURFACE};
+        border-radius: 10px;
+    }}
+    #CardTitle {{
+        color: {MUTED};
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        background: transparent;
+    }}
+    #Card QLabel {{ background: transparent; }}
+
+    /* Hero card */
+    #HeroCard {{
+        background: {ACCENT};
+        border-radius: 12px;
+    }}
+    #HeroCard QLabel {{ color: #ffffff; background: transparent; }}
+    #HeroCaption {{ font-size: 11px; font-weight: 700; letter-spacing: 1px; color: rgba(255, 255, 255, 0.75); }}
+    #HeroCountdown {{ font-size: 56px; font-weight: 600; }}
+    #HeroSubtitle {{ font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.9); }}
+
+    /* Inputs */
+    QComboBox, QSpinBox {{
+        background: {CONTROL};
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 5px 10px;
+        min-height: 20px;
+    }}
+    QComboBox:hover, QSpinBox:hover {{ border: 1px solid {HIGHLIGHT}; }}
+    QComboBox:focus, QSpinBox:focus {{ border: 1px solid {HIGHLIGHT}; }}
+    QComboBox::drop-down {{
+        border: none;
+        width: 26px;
+    }}
+    QComboBox::down-arrow {{
+        image: url(Resources/UI/chevron-down.svg);
+        width: 12px;
+        height: 12px;
+    }}
+    QComboBox QAbstractItemView {{
+        background: {SURFACE};
+        border: 1px solid {BORDER};
+        border-radius: 6px;
+        padding: 4px;
+        outline: none;
+        selection-background-color: {HIGHLIGHT};
+        selection-color: #ffffff;
+    }}
+    QSpinBox::up-button, QSpinBox::down-button {{
+        width: 22px;
+        border: none;
+        background: transparent;
+    }}
+    QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: {CONTROL_HOVER}; border-radius: 4px; }}
+    QSpinBox::up-arrow {{ image: url(Resources/UI/chevron-up.svg); width: 10px; height: 10px; }}
+    QSpinBox::down-arrow {{ image: url(Resources/UI/chevron-down.svg); width: 10px; height: 10px; }}
+
+    /* Buttons */
+    QPushButton#PrimaryButton {{
+        background: {ACCENT};
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 6px 14px;
+        font-weight: 600;
+    }}
+    QPushButton#PrimaryButton:hover {{ background: {ACCENT_DARK}; }}
+    QPushButton#PrimaryButton:disabled {{ background: {CONTROL}; color: {MUTED}; }}
+    QPushButton#SecondaryButton {{
+        background: {CONTROL};
+        color: {TEXT};
+        border: none;
+        border-radius: 6px;
+        padding: 6px 14px;
+        font-weight: 600;
+    }}
+    QPushButton#SecondaryButton:hover {{ background: {CONTROL_HOVER}; }}
+    QPushButton#SecondaryButton:disabled {{ color: {MUTED}; }}
+
+    /* Update banner */
+    #UpdateBanner {{
+        background: rgba(42, 130, 218, 0.16);
+        border-radius: 10px;
+    }}
+    #UpdateBanner QLabel {{ background: transparent; }}
+    #BannerCloseButton {{
+        background: transparent;
+        border: none;
+        color: {MUTED};
+        font-family: "Segoe MDL2 Assets";
+        font-size: 9px;
+        border-radius: 4px;
+    }}
+    #BannerCloseButton:hover {{ background: {CONTROL}; color: {TEXT}; }}
+    QProgressBar {{
+        background: {CONTROL};
+        border: none;
+        border-radius: 2px;
+        max-height: 4px;
+    }}
+    QProgressBar::chunk {{ background: {HIGHLIGHT}; border-radius: 2px; }}
+
+    /* Bottom navigation */
+    QTabWidget::pane {{ border: none; }}
+    QTabBar {{
+        background: {SURFACE};
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+    }}
+    QTabBar::tab {{
+        background: transparent;
+        color: {MUTED};
+        border: none;
+        border-top: 3px solid transparent;
+        padding: 9px 0px 10px 0px;
+        font-weight: 600;
+    }}
+    QTabBar::tab:hover {{ color: {TEXT}; }}
+    QTabBar::tab:selected {{
+        color: {ACCENT};
+        border-top: 3px solid {ACCENT};
+    }}
+
+    QToolTip {{
+        background: {TEXT};
+        color: #ffffff;
+        border: none;
+        padding: 4px 8px;
+    }}
+    '''
+
+
+class Card(QFrame):
+    """Flat rounded surface with an optional small-caps title."""
+
+    def __init__(self, title=None, parent=None):
+        super().__init__(parent)
+        self.setObjectName('Card')
+        self.setAttribute(Qt.WA_StyledBackground, True)
+
+        self.outer = QVBoxLayout(self)
+        self.outer.setContentsMargins(16, 12, 16, 14)
+        self.outer.setSpacing(8)
+
+        if title:
+            self.title_lb = QLabel(title.upper())
+            self.title_lb.setObjectName('CardTitle')
+            self.title_lb.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+            self.outer.addWidget(self.title_lb)
+
+    def add_row(self, label, widget, stretch_widget=False):
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        lb = QLabel(label)
+        row.addWidget(lb)
+        row.addStretch(1)
+
+        if stretch_widget:
+            widget.setMinimumWidth(240)
+        row.addWidget(widget)
+        self.outer.addLayout(row)
+        return lb
+
+
+class ToggleSwitch(QCheckBox):
+    """Flat on/off switch drawn in the theme colors."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(40, 22)
+
+    def sizeHint(self):
+        return QSize(40, 22)
+
+    def hitButton(self, pos):
+        return self.rect().contains(pos)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+
+        track = QColor(ACCENT) if self.isChecked() else QColor(BORDER)
+        if not self.isEnabled():
+            track = QColor(CONTROL)
+
+        p.setBrush(track)
+        p.drawRoundedRect(QRect(0, 0, self.width(), self.height()), self.height() / 2, self.height() / 2)
+
+        d = self.height() - 6
+        x = self.width() - d - 3 if self.isChecked() else 3
+        p.setBrush(QColor('#ffffff'))
+        p.drawEllipse(QRect(x, 3, d, d))
+
+
 class PrayerTimesDay:
 
     def __init__(self, timings_data, date=None):
@@ -89,8 +340,8 @@ class ModernTitleBar(QFrame):
     def __init__(self, title='', icon=None, movable=True, closable=True, maximizable=False, minimizable=True):
         super().__init__()
         self.setObjectName('ModernTitleBar')
-        # self.setAutoFillBackground(True)
-        self.setFixedHeight(30)
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setFixedHeight(38)
 
         self.movable = movable
         self.maximizable = maximizable
@@ -102,8 +353,8 @@ class ModernTitleBar(QFrame):
 
         # Structure
         self.body = QHBoxLayout()
-        self.body.setSpacing(5)
-        self.body.setContentsMargins(6, 2, 4, 0)
+        self.body.setSpacing(4)
+        self.body.setContentsMargins(12, 0, 6, 0)
 
         # Components
         self.icon = QLabel()
@@ -113,44 +364,31 @@ class ModernTitleBar(QFrame):
         else:
             self.icon.hide()
 
-        f = QFont()
-        f.setBold(True)
-        f.setFamily('calibri')
-        f.setPointSize(self.font_size)
-
         self.title = QLabel(title)
-        self.title.setFont(f)
 
-        self.minimize_btn = QPushButton('–')
-        self.minimize_btn.setFixedWidth(20)
-        self.minimize_btn.setFlat(True)
-        self.minimize_btn.setFont(f)
+        # Glyphs from Segoe MDL2 Assets: ChromeMinimize, ChromeMaximize, ChromeClose
+        self.minimize_btn = self._make_button('\uE921', 'TitleBarButton')
 
         if maximizable:
-            self.maximize_btn = QPushButton('❒')
-            self.maximize_btn.setFixedWidth(20)
-            self.maximize_btn.setFlat(True)
-            self.maximize_btn.setFont(f)
+            self.maximize_btn = self._make_button('\uE922', 'TitleBarButton')
 
-        self.exit_btn = QPushButton('X')
-        self.exit_btn.setFixedWidth(20)
-        self.exit_btn.setFlat(True)
-        self.exit_btn.setFont(f)
+        self.exit_btn = self._make_button('\uE8BB', 'TitleBarCloseButton')
 
         # Assembly
-        self.body.addWidget(self.icon, alignment=Qt.AlignLeft)
-        self.body.addWidget(self.title, alignment=Qt.AlignLeft)
+        self.body.addWidget(self.icon, alignment=Qt.AlignVCenter)
+        self.body.addSpacing(4)
+        self.body.addWidget(self.title, alignment=Qt.AlignVCenter)
 
         self.body.addStretch(1)
 
         if minimizable:
-            self.body.addWidget(self.minimize_btn, alignment=Qt.AlignRight | Qt.AlignmentFlag.AlignTop)
+            self.body.addWidget(self.minimize_btn, alignment=Qt.AlignVCenter)
 
         if maximizable:
-            self.body.addWidget(self.maximize_btn, alignment=Qt.AlignRight)
+            self.body.addWidget(self.maximize_btn, alignment=Qt.AlignVCenter)
 
         if closable:
-            self.body.addWidget(self.exit_btn, alignment=Qt.AlignRight)
+            self.body.addWidget(self.exit_btn, alignment=Qt.AlignVCenter)
 
         # self.body.addWidget(HSeparator(height=2), 1, 0, 1, 4)
         self.setLayout(self.body)
@@ -163,6 +401,15 @@ class ModernTitleBar(QFrame):
 
         self.exit_btn.clicked.connect(self.exit)
 
+    @staticmethod
+    def _make_button(glyph, object_name):
+        btn = QPushButton(glyph)
+        btn.setObjectName(object_name)
+        btn.setFixedSize(34, 28)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        return btn
+
     def set_title(self, title: str) -> None:
         self.title.setText(title)
         self.parent().setWindowTitle(title)
@@ -170,8 +417,8 @@ class ModernTitleBar(QFrame):
     def set_icon(self, icon: str):
         self.parent().setWindowIcon(QIcon(icon))
 
-        self.icon.setPixmap(QPixmap(icon).scaled(15, 15, mode=Qt.SmoothTransformation))
-        self.icon.resize(QSize(15, 15))
+        self.icon.setPixmap(QPixmap(icon).scaled(18, 18, mode=Qt.SmoothTransformation))
+        self.icon.setFixedSize(QSize(18, 18))
         self.icon.show()
 
     def minimize(self):
@@ -257,7 +504,7 @@ class ModernMainWindow(QFrame):
 
         self.main_window = QMainWindow()
         self.main_window.setCursor(Qt.CursorShape.ArrowCursor)
-        self.main_window.setContentsMargins(4, 4, 4, 4)
+        self.main_window.setContentsMargins(0, 0, 0, 0)
 
         # Assembly
         self.body.addWidget(self.window_frame)
@@ -464,11 +711,10 @@ class ModernMainWindow(QFrame):
         painter = QPainter(self)
         painter.setRenderHints(QPainter.Antialiasing)
 
-        painter.setPen(QPen(self.palette().window().color(), 4))
-        painter.setBrush(self.palette().window())
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(BG))
 
-        drawing_rect = QRect(2, self.window_frame.height() - 2, self.width() - 4, self.height() - self.window_frame.height())
-        painter.drawRoundedRect(drawing_rect, 4, 4)
+        painter.drawRoundedRect(QRect(0, 0, self.width(), self.height()), 10, 10)
 
 
 class ModernTabWidget(QTabWidget):
@@ -477,8 +723,10 @@ class ModernTabWidget(QTabWidget):
 
     def __init__(self, animation_disabled=False):
         super().__init__()
-        self.setTabShape(QTabWidget.TabShape.Rounded)
-        self.setMovable(True)
+        self.setDocumentMode(True)
+        self.tabBar().setExpanding(True)
+        self.tabBar().setDrawBase(False)
+        self.tabBar().setCursor(Qt.CursorShape.PointingHandCursor)
 
         if not animation_disabled:
             self.enable_animation()

@@ -17,7 +17,7 @@ class Config:
             #     sys.stdout = io.StringIO()
 
         # self.APP_VERSION = next(open('./Changelog.txt', 'r', encoding='utf-8')).split(' ')[-1][1:-3]
-        self.APP_VERSION = '2.11.2.1'
+        self.APP_VERSION = '3.0.0.0'
         self.ADHAN_CALLERS = ['Random'] + list(map(lambda a: Path(a).stem, os.listdir('Resources/Adhan Callers')))
         self.CALC_METHODS = ['Auto',
                              'University of Islamic Sciences, Karachi',
@@ -50,7 +50,8 @@ class Config:
                                     'Adhan Caller': '0',
                                     'Calculation Method': '0',
                                     'Adhan Reminder': '0',
-                                    'Always On Top': '1'}
+                                    'Always On Top': '1',
+                                    'Auto Update': '1'}
 
         with open('Settings.ini', 'w', encoding='utf-8') as f:
             self.settings.write(f)

@@ -1,17 +1,18 @@
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
-    QFormLayout,
+    QHBoxLayout,
     QComboBox,
-    QGroupBox,
-    QCheckBox,
-    QSpinBox
+    QSpinBox,
+    QLabel,
+    QPushButton,
 )
 
 from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtCore import Qt, Signal
 
 from Modules.Config import Config
+from Modules.Utils import Card, ToggleSwitch, MUTED
 
 from pathlib import Path
 import getpass
@@ -30,19 +31,13 @@ class SettingsTab(QWidget):
         self.config = Config()
 
         # Structure
-        self.preferences_body = QFormLayout()
-        self.preferences_body.setHorizontalSpacing(40)
-
-        self.preferences_container = QGroupBox()
-        self.preferences_container.setTitle("Preferences")
-
-        self.settings_body = QFormLayout()
-        self.settings_body.setHorizontalSpacing(40)
-
-        self.settings_container = QGroupBox()
-        self.settings_container.setTitle("Options")
+        self.preferences_container = Card("Adhan")
+        self.settings_container = Card("Options")
+        self.updates_container = Card("Updates")
 
         self.body = QVBoxLayout()
+        self.body.setContentsMargins(14, 14, 14, 14)
+        self.body.setSpacing(12)
 
         # Components
         self.audio_output_cbb = QComboBox()
@@ -69,31 +64,56 @@ class SettingsTab(QWidget):
             int(self.config.settings["General"]["Calculation Method"])
         )
 
-        self.startup_cb = QCheckBox()
-        self.startup_cb.setChecked(self.check_startup())
-        self.startup_cb.setMinimumSize(25, 25)
+        self.adhan_reminder_sb.setSuffix(" min")
+        self.adhan_reminder_sb.setSpecialValueText("Off")
+        self.adhan_reminder_sb.setMinimumWidth(100)
 
-        self.always_on_top_cb = QCheckBox()
+        self.startup_cb = ToggleSwitch()
+        self.startup_cb.setChecked(self.check_startup())
+
+        self.always_on_top_cb = ToggleSwitch()
         self.always_on_top_cb.setChecked(
             int(self.config.settings["General"]["Always On Top"])
         )
-        self.always_on_top_cb.setMinimumSize(25, 25)
+
+        self.auto_update_cb = ToggleSwitch()
+        self.auto_update_cb.setChecked(
+            self.config.settings["General"].get("Auto Update", "1") == "1"
+        )
+
+        self.version_lb = QLabel(f"Version {self.config.APP_VERSION}")
+        self.update_status_lb = QLabel("")
+        self.update_status_lb.setStyleSheet(f"color: {MUTED};")
+
+        self.check_updates_btn = QPushButton("Check Now")
+        self.check_updates_btn.setObjectName("SecondaryButton")
+        self.check_updates_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
         # Assembly
-        self.preferences_body.addRow("Audio Output", self.audio_output_cbb)
-        self.preferences_body.addRow("Adhan Caller", self.adhan_caller_cbb)
-        self.preferences_body.addRow("Adhan Reminder (Minutes)", self.adhan_reminder_sb)
-
-        self.preferences_container.setLayout(self.preferences_body)
+        self.preferences_container.add_row("Audio Output", self.audio_output_cbb, stretch_widget=True)
+        self.preferences_container.add_row("Adhan Caller", self.adhan_caller_cbb, stretch_widget=True)
+        self.preferences_container.add_row("Reminder Before Adhan", self.adhan_reminder_sb)
         self.body.addWidget(self.preferences_container)
 
-        self.settings_body.addRow("Calculation Method", self.method_cbb)
-        self.settings_body.addRow("Add To Startup", self.startup_cb)
-        self.settings_body.addRow("Always On Top", self.always_on_top_cb)
-
-        self.settings_container.setLayout(self.settings_body)
+        self.settings_container.add_row("Calculation Method", self.method_cbb, stretch_widget=True)
+        self.settings_container.add_row("Launch On Startup", self.startup_cb)
+        self.settings_container.add_row("Always On Top", self.always_on_top_cb)
         self.body.addWidget(self.settings_container)
 
+        self.updates_container.add_row("Check For Updates Automatically", self.auto_update_cb)
+
+        version_row = QHBoxLayout()
+        version_info = QVBoxLayout()
+        version_info.setSpacing(0)
+        version_info.addWidget(self.version_lb)
+        version_info.addWidget(self.update_status_lb)
+        version_row.addLayout(version_info)
+        version_row.addStretch(1)
+        version_row.addWidget(self.check_updates_btn)
+        self.updates_container.outer.addLayout(version_row)
+        self.body.addWidget(self.updates_container)
+
+        self.body.addStretch(1)
         self.setLayout(self.body)
 
         # Functionality
@@ -113,6 +133,12 @@ class SettingsTab(QWidget):
 
         self.startup_cb.stateChanged.connect(lambda: self.switch_startup())
         self.always_on_top_cb.stateChanged.connect(lambda: self.switch_always_on_top())
+        self.auto_update_cb.stateChanged.connect(
+            lambda: self.config.update_settings("General", "Auto Update", int(self.auto_update_cb.isChecked()))
+        )
+
+    def set_update_status(self, text):
+        self.update_status_lb.setText(text)
 
     def on_audio_output_changed(self, text):
         if getattr(self, '_updating_audio_ui', False) or not text:

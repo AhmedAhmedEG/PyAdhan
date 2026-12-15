@@ -1,3 +1,15 @@
+PyAdhan v3.0.0.0:-
+
+[Features]
+-Added auto update from GitHub releases, it checks on startup and every 6 hours, downloads the update with progress, and installs it on restart while keeping your settings.
+-Added "Check For Updates Automatically" option and a "Check Now" button in a new Updates section in settings.
+-Added a circular adhan overlay that appears when adhan starts, showing the prayer name, the adhan caller, and a stop button.
+-Revamped the whole UI with a modern flat look using the same colors, including a new title bar, a next prayer card with the countdown, a cleaner prayer times list, card based settings, toggle switches, and a flat bottom navigation bar.
+
+[Minor]
+-Passed prayers are now grayed out and the next prayer is highlighted in the prayer times list.
+-Removed the old "Stop Adhan" button in favor of the adhan overlay stop button.
+
 PyAdhan v2.11.2.1:-
 
 [Bug Fixes]
