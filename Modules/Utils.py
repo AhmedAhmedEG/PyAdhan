@@ -181,6 +181,7 @@ class ModernTitleBar(QFrame):
                 parent.stretch_direction = None
             if hasattr(parent, 'anchor'):
                 parent.anchor = None
+            parent.unsetCursor()
             parent.showMinimized()
 
     def maximize(self):
@@ -252,8 +253,10 @@ class ModernMainWindow(QFrame):
 
         # Components
         self.window_frame = ModernTitleBar()
+        self.window_frame.setCursor(Qt.CursorShape.ArrowCursor)
 
         self.main_window = QMainWindow()
+        self.main_window.setCursor(Qt.CursorShape.ArrowCursor)
         self.main_window.setContentsMargins(4, 4, 4, 4)
 
         # Assembly
@@ -264,10 +267,25 @@ class ModernMainWindow(QFrame):
 
     def changeEvent(self, event: QEvent) -> None:
         if event.type() == QEvent.Type.WindowStateChange:
+            self.stretch_direction = None
+            self.anchor = None
+            self.unsetCursor()
             if hasattr(self, 'window_frame') and not getattr(self.window_frame, 'maximizable', False):
                 if self.isMaximized():
                     self.showNormal()
         super().changeEvent(event)
+
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        self.stretch_direction = None
+        self.anchor = None
+        self.unsetCursor()
+        super().showEvent(event)
+
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        self.stretch_direction = None
+        self.anchor = None
+        self.unsetCursor()
+        super().hideEvent(event)
 
     def eventFilter(self, watched: QObject, e: QEvent) -> bool:
 
@@ -275,12 +293,12 @@ class ModernMainWindow(QFrame):
             return False
 
         if e.type() == QEvent.Type.MouseMove:
-            self.check_corners(self.mapFromGlobal(e.globalPosition()))
+            pos = self.mapFromGlobal(e.globalPosition().toPoint())
+            self.check_corners(pos)
 
             if self.anchor:
                 self.mouseMoveEvent(e)
                 return True
-
             else:
                 return False
 
@@ -292,7 +310,18 @@ class ModernMainWindow(QFrame):
             self.mouseReleaseEvent(e)
             return False
 
+        if e.type() == QEvent.Type.Leave:
+            if not self.anchor:
+                self.stretch_direction = None
+                self.unsetCursor()
+
         return False
+
+    def leaveEvent(self, event: QEvent) -> None:
+        if not self.anchor:
+            self.stretch_direction = None
+            self.unsetCursor()
+        super().leaveEvent(event)
 
     def mousePressEvent(self, e: QtGui.QMouseEvent) -> None:
         super().mousePressEvent(e)
@@ -308,11 +337,14 @@ class ModernMainWindow(QFrame):
 
         self.anchor = None
         self.stretch_direction = None
+        pos = self.mapFromGlobal(e.globalPosition().toPoint())
+        self.check_corners(pos)
         self.animation_finished.emit()
 
     def mouseMoveEvent(self, e: QtGui.QMouseEvent) -> None:
         super().mouseMoveEvent(e)
-        self.check_corners(e.position())
+        pos = self.mapFromGlobal(e.globalPosition().toPoint())
+        self.check_corners(pos)
 
         if self.anchor:
             self.animation_starting.emit()
@@ -382,51 +414,51 @@ class ModernMainWindow(QFrame):
                 self.size_anim.start()
 
     def check_corners(self, pos: QPoint):
-        if hasattr(self, 'window_frame') and pos.y() < self.window_frame.height() and pos.x() > self.width() - 80:
+        margin = 6
+        w = self.width()
+        h = self.height()
+        x = pos.x()
+        y = pos.y()
+
+        # If outside window bounds entirely
+        if x < 0 or x > w or y < 0 or y > h:
             if not self.anchor:
-                if self.cursor_changed:
-                    QApplication.restoreOverrideCursor()
-                    self.cursor_changed = False
                 self.stretch_direction = None
+                self.unsetCursor()
             return
 
-        cx = self.width() / 2
-        cy = self.height() / 2
-
-        vertical_direction = 'u' if pos.y() < cy else 'd'
-        horizontal_direction = 'l' if pos.x() < cx else 'r'
-
-        horizontal_distance = self.width() - pos.x() if horizontal_direction == 'r' else pos.x()
-        vertical_distance = self.height() - pos.y() if vertical_direction == 'd' else pos.y()
-
-        if abs(min(horizontal_distance, vertical_distance)) <= 4:
-
-            if horizontal_distance < vertical_distance:
-
-                if not self.cursor_changed:
-                    QApplication.setOverrideCursor(Qt.CursorShape.SizeHorCursor)
-                    self.cursor_changed = True
-
-                self.stretch_direction = horizontal_direction
-
-            else:
-
-                if not self.cursor_changed:
-                    QApplication.setOverrideCursor(Qt.CursorShape.SizeVerCursor)
-                    self.cursor_changed = True
-
-                self.main_window.setFocus()
-                self.stretch_direction = vertical_direction
-
-        else:
-
+        # If over title bar control buttons (top right), don't treat as resize edge
+        if hasattr(self, 'window_frame') and y < self.window_frame.height() and x > w - 80:
             if not self.anchor:
-
-                if self.cursor_changed:
-                    QApplication.restoreOverrideCursor()
-                    self.cursor_changed = False
-
                 self.stretch_direction = None
+                self.unsetCursor()
+            return
+
+        on_left = (0 <= x <= margin)
+        on_right = (w - margin <= x <= w)
+        on_top = (0 <= y <= margin)
+        on_bottom = (h - margin <= y <= h)
+
+        if on_left:
+            if not self.anchor:
+                self.stretch_direction = 'l'
+                self.setCursor(Qt.CursorShape.SizeHorCursor)
+        elif on_right:
+            if not self.anchor:
+                self.stretch_direction = 'r'
+                self.setCursor(Qt.CursorShape.SizeHorCursor)
+        elif on_top:
+            if not self.anchor:
+                self.stretch_direction = 'u'
+                self.setCursor(Qt.CursorShape.SizeVerCursor)
+        elif on_bottom:
+            if not self.anchor:
+                self.stretch_direction = 'd'
+                self.setCursor(Qt.CursorShape.SizeVerCursor)
+        else:
+            if not self.anchor:
+                self.stretch_direction = None
+                self.unsetCursor()
 
     def paintEvent(self, event: QtGui.QPaintEvent) -> None:
         painter = QPainter(self)

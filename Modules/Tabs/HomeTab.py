@@ -1,5 +1,3 @@
-from threading import Thread
-
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -9,7 +7,7 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput, QMediaDevices
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QIcon
 
 from Modules.Config import Config
@@ -31,8 +29,13 @@ class HomeTab(QWidget):
         self.prayer_names = {0: 'Fajr', 1: 'Dhuhr', 2: 'Asr', 3: 'Maghrib', 4: 'Isha'}
         self.today_prayer_times = None
 
-        self.alarm_player = QMediaPlayer()
-        self.adhan_player = QMediaPlayer()
+        self.alarm_audio_output = QAudioOutput(self)
+        self.alarm_player = QMediaPlayer(self)
+        self.alarm_player.setAudioOutput(self.alarm_audio_output)
+
+        self.adhan_audio_output = QAudioOutput(self)
+        self.adhan_player = QMediaPlayer(self)
+        self.adhan_player.setAudioOutput(self.adhan_audio_output)
 
         # Structure
         self.prayer_times_body = QFormLayout()
@@ -52,9 +55,33 @@ class HomeTab(QWidget):
         self.counter_timer.setInterval(1000)
 
         self.stop_adhan_btn = QPushButton('Stop Adhan')
-        self.stop_adhan_btn.setAutoFillBackground(True)
-        self.stop_adhan_btn.setFlat(True)
+        self.stop_adhan_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.stop_adhan_btn.setEnabled(False)
+        self.stop_adhan_btn.setFixedHeight(34)
+        self.stop_adhan_btn.setStyleSheet('''
+            QPushButton {
+                background-color: #d9534f;
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: bold;
+                border: 1px solid #d43f3a;
+                border-radius: 4px;
+                padding: 4px 12px;
+            }
+            QPushButton:hover {
+                background-color: #c9302c;
+                border-color: #ac2925;
+            }
+            QPushButton:pressed {
+                background-color: #ac2925;
+                border-color: #761c19;
+            }
+            QPushButton:disabled {
+                background-color: #e0e0e0;
+                color: #a0a0a0;
+                border: 1px solid #d0d0d0;
+            }
+        ''')
 
         # Assembly
         self.body.addWidget(self.counter_lb, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -65,14 +92,49 @@ class HomeTab(QWidget):
         self.body.addWidget(self.stop_adhan_btn)
         self.setLayout(self.body)
 
+        self.last_adhan_played = None
+        self.last_reminder_played = None
+        self.is_audio_active = False
+
         # Functionality
         self.counter_timer.timeout.connect(lambda: self.tick())
-        self.adhan_player.playingChanged.connect(lambda b: self.stop_adhan_btn.setEnabled(b))
-        self.stop_adhan_btn.clicked.connect(lambda: self.adhan_player.stop)
+        self.adhan_player.playbackStateChanged.connect(lambda _: self.update_playback_ui())
+        self.adhan_player.playingChanged.connect(lambda _: self.update_playback_ui())
+        self.adhan_player.mediaStatusChanged.connect(lambda _: self.update_playback_ui())
+        self.alarm_player.playbackStateChanged.connect(lambda _: self.update_playback_ui())
+        self.alarm_player.playingChanged.connect(lambda _: self.update_playback_ui())
+        self.alarm_player.mediaStatusChanged.connect(lambda _: self.update_playback_ui())
+        self.stop_adhan_btn.clicked.connect(self.stop_all_audio)
 
         # Initialization
         self.counter_timer.start()
         self.update_prayer_times()
+
+    def update_playback_ui(self):
+        is_playing = (self.is_audio_active or
+                      self.adhan_player.isPlaying() or
+                      self.alarm_player.isPlaying() or
+                      self.adhan_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState or
+                      self.alarm_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState)
+
+        if not (self.adhan_player.isPlaying() or
+                self.alarm_player.isPlaying() or
+                self.adhan_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState or
+                self.alarm_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState):
+            if self.adhan_player.mediaStatus() in (QMediaPlayer.MediaStatus.EndOfMedia, QMediaPlayer.MediaStatus.NoMedia) and \
+               self.alarm_player.mediaStatus() in (QMediaPlayer.MediaStatus.EndOfMedia, QMediaPlayer.MediaStatus.NoMedia):
+                self.is_audio_active = False
+                is_playing = False
+
+        self.stop_adhan_btn.setEnabled(is_playing)
+
+    def stop_all_audio(self):
+        self.is_audio_active = False
+        self.adhan_player.stop()
+        self.alarm_player.stop()
+        self.adhan_player.setSource(QUrl())
+        self.alarm_player.setSource(QUrl())
+        self.stop_adhan_btn.setEnabled(False)
 
     def update_prayer_times(self, reset=False):
         prayer_times_day = None
@@ -151,34 +213,34 @@ class HomeTab(QWidget):
                 reminder_time = prayer_time - timedelta(minutes=adhan_reminder)
 
                 if self.equale_times(current_time, reminder_time):
+                    if self.last_reminder_played != (current_time.date(), i):
+                        self.last_reminder_played = (current_time.date(), i)
 
-                    if self.alarm_player.isPlaying():
-                        return
+                        if not self.alarm_player.isPlaying():
+                            self.config.tray_icon.showMessage(f'{self.prayer_names[i]} Reminder',
+                                                         f'{self.prayer_names[i]} After {adhan_reminder} Minutes',
+                                                         QIcon("Resources/Icon.png"))
 
-                    self.config.tray_icon.showMessage(f'{self.prayer_names[i]} Reminder',
-                                                 f'{self.prayer_names[i]} After {adhan_reminder} Minutes',
-                                                 QIcon("Resources/Icon.png"))
-
-                    self.run_audio(self.alarm_player, 'Resources/Alarm.mp3')
+                            self.run_audio(self.alarm_player, 'Resources/Alarm.mp3')
 
             if self.equale_times(current_time, prayer_time):
+                if self.last_adhan_played != (current_time.date(), i):
+                    self.last_adhan_played = (current_time.date(), i)
 
-                if self.adhan_player.isPlaying():
-                    return
+                    if not self.adhan_player.isPlaying():
+                        adhan_caller = int(self.config.settings['General']['Adhan Caller'])
 
-                adhan_caller = int(self.config.settings['General']['Adhan Caller'])
+                        if adhan_caller == 0:
+                            adhan_caller = random.choice(range(1, len(self.config.ADHAN_CALLERS)))
 
-                if adhan_caller == 0:
-                    adhan_caller = random.choice(range(1, len(self.config.ADHAN_CALLERS)))
+                        adhan_sound = self.config.ADHAN_CALLERS[adhan_caller]
+                        self.config.tray_icon.showMessage(
+                            f'{self.prayer_names[i]} Is Calling',
+                            adhan_sound,
+                            QIcon("Resources/Icon.png")
+                        )
 
-                adhan_sound = self.config.ADHAN_CALLERS[adhan_caller]
-                self.config.tray_icon.showMessage(
-                    f'{self.prayer_names[i]} Is Calling',
-                    adhan_sound,
-                    QIcon("Resources/Icon.png")
-                )
-
-                self.run_audio(self.adhan_player, f'Resources/Adhan Callers/{adhan_sound}.mp3')
+                        self.run_audio(self.adhan_player, f'Resources/Adhan Callers/{adhan_sound}.mp3')
 
             if current_time.time() < prayer_time.time():
                 next_prayer = i
@@ -211,6 +273,8 @@ class HomeTab(QWidget):
                 else:
                     item.widget().setStyleSheet('font-size: 25px')
 
+        self.update_playback_ui()
+
     @staticmethod
     def equale_times(dt1, dt2):
         return (dt1.hour, dt1.minute, dt1.second) == (dt2.hour, dt2.minute, dt2.second)
@@ -232,10 +296,11 @@ class HomeTab(QWidget):
             else:
                 output_device = audio_outputs[0]
 
-        self.audio_output = QAudioOutput()
-        self.audio_output.setDevice(output_device)
+        audio_output = self.adhan_audio_output if player == self.adhan_player else self.alarm_audio_output
+        audio_output.setDevice(output_device)
 
-        player.setAudioOutput(self.audio_output)
-        player.setSource(f"file:{file_path}")
-
-        Thread(target=player.play).start()
+        abs_path = os.path.abspath(file_path)
+        player.setSource(QUrl.fromLocalFile(abs_path))
+        self.is_audio_active = True
+        self.stop_adhan_btn.setEnabled(True)
+        player.play()

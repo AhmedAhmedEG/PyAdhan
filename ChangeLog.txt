@@ -1,3 +1,10 @@
+PyAdhan v2.11.2.1:-
+
+[Bug Fixes]
+-Fixed an issue where Stop Adhan button appeared non-operational due to repeated timer tick re-triggers during the prayer second.
+-Fixed an issue where child widgets and the main window could inherit the edge resize cursor after minimizing/restoring.
+-Fixed Stop Adhan button styling and audio stream clean teardown.
+
 PyAdhan v2.11.2.0:-
 
 [Features]

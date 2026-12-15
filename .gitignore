@@ -1,0 +1,7 @@
+.idea
+build
+Settings.ini
+Resources/*.pkl
+Original Adhan Sounds.zip
+__pycache__/
+*.egg-info/
